@@ -1,0 +1,15 @@
+Account Manager,Account Name,Unique Code,Type of Unique Code,Road,Tariff Code Eurostar Standard,Percentage Discount Eurostar Standard,Tariff Code Eurostar Plus,Percentage Discount Eurostar Plus,Tariff Code Eurostar Premier,Percentage Discount Eurostar Premier,Action Type
+JVS,TEST ACC 3,API1357907,API code,Belgium - Germany,,,TH00C03SBEDEEN,3%,,,Add
+JVS,TEST ACC 3,API1357907,API code,Belgium - Germany,,,TH01C03SBEDEEN,3%,,,Add
+JVS,TEST ACC 3,API1357907,API code,Belgium - Germany,,,,,TA00C02SBEDEEN,2%,Add
+JVS,TEST ACC 3,API1357907,API code,Belgium - Germany,,,,,TA01C02SBEDEEN,2%,Add
+JVS,TEST ACC 3,API1357907,API code,Belgium - Germany,,,,,TACC00SBEDEEN,2%,Add
+JVS,TEST ACC 3,API1357907,API code,Belgium - Germany,TB00C00SBEDEEN,0%,,,,,Add
+JVS,TEST ACC 3,API1357907,API code,Belgium - Germany,TB01C00SBEDEEN,0%,,,,,Add
+JVS,TEST ACC 3,API1357908,API code,Belgium - Germany,,,TH00C03SBEDEEN,3%,,,Add
+JVS,TEST ACC 3,API1357908,API code,Belgium - Germany,,,TH01C03SBEDEEN,3%,,,Add
+JVS,TEST ACC 3,API1357908,API code,Belgium - Germany,,,,,TA00C02SBEDEEN,2%,Add
+JVS,TEST ACC 3,API1357908,API code,Belgium - Germany,,,,,TA01C02SBEDEEN,2%,Add
+JVS,TEST ACC 3,API1357908,API code,Belgium - Germany,,,,,TACC00SBEDEEN,2%,Add
+JVS,TEST ACC 3,API1357908,API code,Belgium - Germany,TB00C00SBEDEEN,0%,,,,,Add
+JVS,TEST ACC 3,API1357908,API code,Belgium - Germany,TB01C00SBEDEEN,0%,,,,,Add

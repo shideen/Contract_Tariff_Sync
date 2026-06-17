@@ -1,0 +1,11 @@
+https://eurostar--uat.sandbox.my.salesforce.com/services/data/v58.0/query?q=
+SELECT id, Name, B2b_Route__c, B2b_RouteEndDate__c, S3_BeNe_EStandard_Tariff_Codes__c,  
+       S3_BeNe_EPlus_Tariff_Codes__c, S3_BeNe_EPremier_Tariff_Codes__c, 
+       (SELECT 
+       Account_CTC__r.Corp_Tracking_Type_and_Code__r.Corp_Code__c, 
+       Account_CTC__r.Corp_Tracking_Type_and_Code__r.RecordType.Name, 
+       Account_CTC__r.Active__c FROM NR_to_Account_CTCs__r 
+       WHERE Account_CTC__r.Corp_Tracking_Type_and_Code__r.Corp_Type__c = 'SNCF_FCECode' ) 
+       FROM B2b_NrDetails__c WHERE Sent_to_S3_Status__c = 'To be Extracted' 
+       AND ((B2b_RouteStartDate__c <= TOMORROW AND B2b_RouteEndDate__c = null) 
+       OR B2b_RouteEndDate__c = TODAY )

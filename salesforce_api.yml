@@ -1,0 +1,171 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  API Gateway + Python Lambda function that queries Salesforce and returns JSON.
+
+Parameters:
+  SalesforceLoginUrl:
+    Type: String
+    Description: Salesforce login URL (e.g., https://login.salesforce.com or https://test.salesforce.com)
+
+  SalesforceClientId:
+    Type: String
+    Description: Salesforce Connected App Client ID
+
+  SalesforceUsername:
+    Type: String
+    Description: Salesforce username used for JWT auth
+
+  SalesforcePrivateKey:
+    Type: String
+    Description: PEM-encoded private key for JWT signing
+    NoEcho: true
+
+Resources:
+
+  ###############################################################
+  # IAM Role for Lambda
+  ###############################################################
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Path: "/"
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  ###############################################################
+  # Lambda Function (Python)
+  ###############################################################
+  SalesforceQueryLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: SalesforceQueryLambda
+      Runtime: python3.12
+      Handler: index.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      Environment:
+        Variables:
+          SF_LOGIN_URL: !Ref SalesforceLoginUrl
+          SF_CLIENT_ID: !Ref SalesforceClientId
+          SF_USERNAME: !Ref SalesforceUsername
+          SF_PRIVATE_KEY: !Ref SalesforcePrivateKey
+      Code:
+        ZipFile: |
+          import json
+          import time
+          import jwt
+          import requests
+          from urllib.parse import urlencode
+
+          def lambda_handler(event, context):
+              try:
+                  soql = (
+                      "SELECT Name, S3_BeNe_EStandard_Tariff_Codes__c, "
+                      "S3_BeNe_EPlus_Tariff_Codes__c, S3_BeNe_EPremier_Tariff_Codes__c, "
+                      "(SELECT Account_CTC__r.Corp_Tracking_Type_and_Code__r.Corp_Code__c, "
+                      "Account_CTC__r.Corp_Tracking_Type_and_Code__r.Corp_Tracking__r.Id "
+                      "FROM NR_to_Account_CTCs__r) "
+                      "FROM B2b_NrDetails__c WHERE name = 'NR-109506'"
+                  )
+
+                  # JWT payload
+                  payload = {
+                      "iss": SF_CLIENT_ID,
+                      "sub": SF_USERNAME,
+                      "aud": SF_LOGIN_URL,
+                      "exp": int(time.time()) + 300
+                  }
+
+                  # Sign JWT
+                  assertion = jwt.encode(
+                      payload,
+                      SF_PRIVATE_KEY,
+                      algorithm="RS256"
+                  )
+
+                  # Get access token
+                  token_url = f"{SF_LOGIN_URL}/services/oauth2/token"
+                  data = {
+                      "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                      "assertion": assertion
+                  }
+
+                  auth_response = requests.post(token_url, data=data)
+                  auth_response.raise_for_status()
+
+                  access_token = auth_response.json()["access_token"]
+
+                  # Execute SOQL query
+                  query_url = f"{SF_LOGIN_URL}/services/data/v58.0/query"
+                  response = requests.get(
+                      query_url,
+                      headers={"Authorization": f"Bearer {access_token}"},
+                      params={"q": soql}
+                  )
+                  response.raise_for_status()
+
+                  return {
+                      "statusCode": 200,
+                      "headers": {"Content-Type": "application/json"},
+                      "body": json.dumps(response.json())
+                  }
+
+              except Exception as e:
+                  return {
+                      "statusCode": 500,
+                      "body": json.dumps({"error": str(e)})
+                  }
+
+  ###############################################################
+  # API Gateway
+  ###############################################################
+  ApiGatewayRestApi:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: SalesforceQueryApi
+
+  ApiGatewayResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref ApiGatewayRestApi
+      ParentId: !GetAtt ApiGatewayRestApi.RootResourceId
+      PathPart: "nr-details"
+
+  ApiGatewayMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref ApiGatewayRestApi
+      ResourceId: !Ref ApiGatewayResource
+      HttpMethod: GET
+      AuthorizationType: NONE
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: 
+          Fn::Sub: 
+            arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${SalesforceQueryLambda.Arn}/invocations
+
+  ###############################################################
+  # Permission for API Gateway to invoke Lambda
+  ###############################################################
+  LambdaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SalesforceQueryLambda
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: 
+        Fn::Sub: arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${ApiGatewayRestApi}/*/GET/nr-details
+
+Outputs:
+  ApiUrl:
+    Description: Invoke URL for the API
+    Value: 
+      Fn::Sub: https://${ApiGatewayRestApi}.execute-api.${AWS::Region}.amazonaws.com/prod/nr-details
